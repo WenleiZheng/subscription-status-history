@@ -11,5 +11,10 @@ models:
       +materialized: view
     marts:
       +materialized: table
+seeds:
+  subscriptions:
+    raw_accounts:
+      +column_types:
+        balance_eur: decimal(18, 2)  # money is not a float
 flags:
   send_anonymous_usage_stats: false

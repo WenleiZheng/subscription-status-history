@@ -3,7 +3,7 @@
 Turn a messy stream of account status events into a history, and report every customer exactly once, including
 the ones the stream has never heard of. A dbt project on DuckDB. All data here is synthetic.
 
-## What goes wrong with the obvious query
+## Result
 
 Join the current status to the accounts with inner joins and you get (`python scripts/compare.py`):
 
@@ -12,39 +12,50 @@ Join the current status to the accounts with inner joins and you get (`python sc
 | naive query | 895 | 665 | 8,733,303.90 |
 | `organization_status` | 784 | 784 | 9,759,304.15 |
 
-It drops 119 organisations (no event, or no account) and returns one row per account, not per organisation.
+The naive query returns one row per account instead of one per organisation, and silently drops 119 of 784
+customers: 81 that never appear in the event stream, holding EUR 1,026,000.25 (the whole balance gap), and 38
+with no account. Nothing errors.
 
-## Models
+## How it works
 
+```mermaid
+flowchart LR
+    E[raw_status_events] --> S[stg_status_events] --> H[status_history] --> M[organization_status]
+    O[raw_organizations] --> M
+    B[raw_billing_snapshot] --> M
+    A[raw_accounts<br>summed per organisation] --> M
+    N[naf_sectors] --> M
+    M --> R[status_by_sector]
 ```
-raw_status_events -> stg_status_events -> status_history ──┐
-raw_organizations ─────────────────────────────────────────┤
-raw_billing_snapshot ──────────────────────────────────────┼─> organization_status -> status_by_sector
-raw_accounts (summed per organisation) ────────────────────┤
-naf_sectors ───────────────────────────────────────────────┘
-```
 
-## Choices
+## Design decisions
 
 - **Events delivered twice** are kept once.
-- **Two events with the same business time:** the one received last wins.
+- **Two events with the same business time:** the one received last wins, as a correction.
 - **A repeated status** does not open a new period.
-- **Grain is fixed before the join:** balances are summed per organisation first.
-- **No organisation is dropped.** Without events, the status comes from the billing snapshot; without either, it
-  is `unknown`. `status_source` says which: 698 from events, 84 from billing, 2 unresolved.
+- **Grain is fixed before the join:** balances are summed per organisation first, so the join cannot fan out.
+- **The customer list drives the query, not the event stream.** Without events, the status comes from the billing
+  snapshot; without either, it is `unknown`. `status_source` says which: 698 from events, 84 from billing, 2
+  unresolved.
 - **The two sources are compared**, not just merged: `disagrees_with_billing` flags 17 organisations.
+- **Money is `decimal`**, so the reconciliation test compares totals exactly, with no tolerance.
 - **Sectors** come from public NAF codes (INSEE). The grouping into sectors is my own.
 
 ## Tests
 
-One row per organisation, no overlapping periods, one current period each, every customer reported, and balances
-equal to the source. Unmapped activity codes and unresolved statuses warn instead of failing. A unit test covers
-out-of-order, corrected and repeated events.
+- One row per organisation, no overlapping periods, one current period each, every customer reported, and mart
+  balances equal to the source.
+- Source keys are unique, and no account or event points to an unknown organisation (either would be dropped
+  without a trace).
+- Unit tests cover out-of-order, corrected and repeated events, and the fallback from events to billing to
+  `unknown`.
+- Unmapped activity codes (15 organisations) and unresolved statuses (2) warn instead of failing, so `dbt build`
+  ends with two warnings.
 
 ## Run it
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
+python3.13 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 dbt build --profiles-dir .
 dbt compile --profiles-dir . && python scripts/compare.py
@@ -54,6 +65,9 @@ dbt compile --profiles-dir . && python scripts/compare.py
 
 ## Limits
 
-- Seeds stand in for ingestion; everything is rebuilt each run, with no incremental loading.
-- History is by business time only: it does not show what was known on a given past day.
-- The faults in the data were planted by the author of the models.
+- Seeds stand in for ingestion; everything is rebuilt each run. Incremental loading would need a lookback window
+  for late events, which is not built.
+- History is by business time only: a correction rewrites it, so it does not show what was known on a given past
+  day.
+- The billing snapshot has no date, so a disagreement can also mean the two sources were read at different times.
+- The faults in the data were planted by the author of the models, at rates chosen by the author.

@@ -31,3 +31,31 @@ unit_tests:
       rows:
         - {organization_id: 1, status: trial, valid_from: "2026-01-01 00:00:00", valid_to: "2026-03-01 00:00:00", is_current: false}
         - {organization_id: 1, status: active, valid_from: "2026-03-01 00:00:00", valid_to: null, is_current: true}
+  - name: organizations_without_events_or_accounts_are_still_reported
+    model: organization_status
+    given:
+      - input: ref('raw_organizations')
+        rows:
+          - {organization_id: 1, naf_code: "62.01Z", is_internal: false}
+          - {organization_id: 2, naf_code: "62.01Z", is_internal: false}
+          - {organization_id: 3, naf_code: "99.99X", is_internal: false}
+          - {organization_id: 4, naf_code: "62.01Z", is_internal: true}
+      - input: ref('status_history')
+        rows:
+          - {organization_id: 1, status: active, is_current: true}
+      - input: ref('raw_billing_snapshot')
+        rows:
+          - {organization_id: 1, status: paused}
+          - {organization_id: 2, status: trial}
+      - input: ref('raw_accounts')
+        rows:
+          - {account_id: 1, organization_id: 1, balance_eur: 10.10}
+          - {account_id: 2, organization_id: 1, balance_eur: 20.20}
+      - input: ref('naf_sectors')
+        rows:
+          - {naf_code: "62.01Z", sector: Tech}
+    expect:
+      rows:
+        - {organization_id: 1, status: active, status_source: events, disagrees_with_billing: true, sector: Tech, accounts: 2, balance_eur: 30.30}
+        - {organization_id: 2, status: trial, status_source: billing_snapshot, disagrees_with_billing: false, sector: Tech, accounts: 0, balance_eur: 0}
+        - {organization_id: 3, status: unknown, status_source: unresolved, disagrees_with_billing: false, sector: Unmapped, accounts: 0, balance_eur: 0}

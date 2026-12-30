@@ -9,4 +9,4 @@ mart as (select sum(balance_eur) as total from {{ ref('organization_status') }})
 
 select source.total as source_total, mart.total as mart_total
 from source, mart
-where abs(source.total - mart.total) > 0.005
+where source.total is distinct from mart.total

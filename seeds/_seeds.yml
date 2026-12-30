@@ -1,0 +1,34 @@
+version: 2
+seeds:
+  - name: raw_organizations
+    columns:
+      - name: organization_id
+        data_tests: [unique, not_null]
+  - name: raw_billing_snapshot
+    columns:
+      - name: organization_id
+        data_tests: [unique, not_null]
+  - name: raw_accounts
+    columns:
+      - name: account_id
+        data_tests: [unique, not_null]
+      - name: organization_id
+        data_tests:
+          # an account without an organisation would be left out of every total
+          - relationships:
+              arguments:
+                to: ref('raw_organizations')
+                field: organization_id
+  - name: raw_status_events
+    columns:
+      - name: organization_id
+        data_tests:
+          # so would an organisation that only the event stream knows
+          - relationships:
+              arguments:
+                to: ref('raw_organizations')
+                field: organization_id
+  - name: naf_sectors
+    columns:
+      - name: naf_code
+        data_tests: [unique, not_null]
