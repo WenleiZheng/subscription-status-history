@@ -1,0 +1,6 @@
+subscriptions:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: subscriptions.duckdb

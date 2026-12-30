@@ -1,0 +1,33 @@
+version: 2
+models:
+  - name: status_history
+    columns:
+      - name: organization_id
+        data_tests: [not_null]
+      - name: valid_from
+        data_tests: [not_null]
+  - name: organization_status
+    columns:
+      - name: organization_id
+        data_tests: [unique, not_null]
+      - name: status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [trial, active, past_due, paused, cancelled, unknown]
+
+unit_tests:
+  - name: history_keeps_the_correction_and_merges_repeats
+    model: status_history
+    given:
+      - input: ref('stg_status_events')
+        rows:
+          - {event_id: 3, organization_id: 1, status: active, occurred_at: "2026-03-01 00:00:00", received_at: "2026-03-01 00:01:00"}
+          - {event_id: 1, organization_id: 1, status: trial, occurred_at: "2026-01-01 00:00:00", received_at: "2026-01-01 00:01:00"}
+          - {event_id: 2, organization_id: 1, status: paused, occurred_at: "2026-02-01 00:00:00", received_at: "2026-02-01 00:01:00"}
+          - {event_id: 4, organization_id: 1, status: trial, occurred_at: "2026-02-01 00:00:00", received_at: "2026-02-01 09:00:00"}
+    expect:
+      rows:
+        - {organization_id: 1, status: trial, valid_from: "2026-01-01 00:00:00", valid_to: "2026-03-01 00:00:00", is_current: false}
+        - {organization_id: 1, status: active, valid_from: "2026-03-01 00:00:00", valid_to: null, is_current: true}

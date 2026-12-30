@@ -1,0 +1,15 @@
+name: subscriptions
+version: "1.0.0"
+profile: subscriptions
+seed-paths: [seeds]
+analysis-paths: [analyses]
+vars:
+  as_of_date: "2026-06-30"  # fixed, so that the same data always gives the same answer
+models:
+  subscriptions:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table
+flags:
+  send_anonymous_usage_stats: false
