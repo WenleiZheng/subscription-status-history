@@ -56,8 +56,10 @@ flowchart LR
 
 - One row per organisation, no overlapping periods, one current period each, every customer reported, and mart
   balances equal to the source.
-- Source keys are unique, and no account or event points to an unknown organisation (either would be dropped
-  without a trace).
+- Source keys are unique, and no account, event or billing row points to an unknown organisation (each would be
+  dropped without a trace).
+- The internal-organisation flag and the event status are never null: a null flag would drop a customer from the
+  report unnoticed, and accepted-values tests skip nulls.
 - Unit tests cover out-of-order, corrected and repeated events, and the fallback from events to billing to
   `unknown`.
 - Unmapped activity codes (15 organisations) and unresolved statuses (2) warn instead of failing, so `dbt build`

@@ -4,10 +4,20 @@ seeds:
     columns:
       - name: organization_id
         data_tests: [unique, not_null]
+      - name: is_internal
+        # a null would drop the customer from the report and from the tests that check it
+        data_tests: [not_null]
   - name: raw_billing_snapshot
     columns:
       - name: organization_id
-        data_tests: [unique, not_null]
+        data_tests:
+          - unique
+          - not_null
+          # a billing status for an unknown organisation would be ignored without a trace
+          - relationships:
+              arguments:
+                to: ref('raw_organizations')
+                field: organization_id
   - name: raw_accounts
     columns:
       - name: account_id
