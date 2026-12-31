@@ -3,6 +3,17 @@
 Turn a messy stream of account status events into a history, and report every customer exactly once, including
 the ones the stream has never heard of. A dbt project on DuckDB. All data here is synthetic.
 
+![Customers reported by naive inner joins and by organization_status, with the missing ones split by cause](docs/population.png)
+
+## In 30 seconds
+
+| | |
+|---|---|
+| **Problem** | A status report built from an event stream can lose or repeat customers without any error. |
+| **Approach** | dbt models that build a status history and drive the report from the customer list, not the events. |
+| **Finding** | Naive inner joins lose 119 of 784 customers, while the model reports each one exactly once. |
+| **Limit** | The data and its faults are synthetic, and everything is rebuilt on each run. |
+
 ## Result
 
 Join the current status to the accounts with inner joins and you get (`python scripts/compare.py`):
@@ -13,7 +24,7 @@ Join the current status to the accounts with inner joins and you get (`python sc
 | `organization_status` | 784 | 784 | 9,759,304.15 |
 
 The naive query returns one row per account instead of one per organisation, and silently drops 119 of 784
-customers: 81 that never appear in the event stream, holding EUR 1,026,000.25 (the whole balance gap), and 38
+customers: 81 that have an account but never appear in the event stream, holding EUR 1,026,000.25 (the whole balance gap), and 38
 with no account. Nothing errors.
 
 ## How it works
